@@ -229,7 +229,8 @@ Soft fills carry their real alpha (`#AARRGGBB') rather than opaque tints.")
                (cons (concat "color." name) (cdr (assoc name colors))))
              names)
      (mapcar (lambda (pair) (cons (concat "color." (car pair)) (cdr pair)))
-             (bloom-design--edge-colors colors))
+             (append (bloom-design--edge-colors colors)
+                     (bloom-design--derived-colors colors)))
      `(("space.compact" . ,(jetpacs-design-dimension 6))
        ("space.control-x" . ,(jetpacs-design-dimension 14))
        ("space.control-y" . ,(jetpacs-design-dimension 10))
@@ -596,7 +597,26 @@ The order is the app's `MONOGRAM_PALETTE_KEYS', which its name hash indexes.")
     ("settings-chevron" "plex-mono" 14 400 "muted")
     ("settings-section" "plex-sans" 12 600 "primary" 1)
     ("settings-id" "plex-mono" 11.5 400 "faint")
-    ("settings-segment" "plex-sans" 11.5 600 nil))
+    ("settings-segment" "plex-sans" 11.5 600 nil)
+    ("metadata-label" "plex-sans" 12 600 "primary" 1)
+    ("metadata-chip" "plex-mono" 12 400 nil)
+    ("metadata-chip-on" "plex-mono" 12 700 nil)
+    ("metadata-tag" "plex-mono" 11 400 "syn-tag")
+    ("metadata-hint" "plex-sans" 12 400 "faint")
+    ("metadata-date" "plex-mono" 12.5 600 nil)
+    ("metadata-date-empty" "plex-mono" 12.5 400 "faint")
+    ("metadata-action" "plex-sans" 13 600 "primary")
+    ;; The AlertDialog's title slot sets its text on headlineSmall's 32 sp
+    ;; line, whatever the size.
+    ("metadata-dialog-title" "plex-sans" 16 600 "on-background" 0 2.0)
+    ("metadata-dialog-subtitle" "plex-sans" 13.5 400 "muted" 0 2.3704)
+    ;; The field's text and placeholder are set inside Material's own field
+    ;; box, which centres them; restored leading would only grow the box.
+    ("metadata-field" "plex-sans" 14 400 "on-background" 0 1.3 trimmed)
+    ("metadata-note" "plex-sans" 16 400 "on-background" 0 1.125 trimmed)
+    ("metadata-cancel" "plex-sans" 14 500 "muted" 0 1.43 trimmed)
+    ("metadata-confirm" "plex-sans" 14 600 "primary" 0 1.43 trimmed)
+    ("metadata-placeholder" "plex-sans" 16 400 "faint" 0 1.65 trimmed))
   "The Android app's literal text roles, one face per distinct `Text' call.
 Each entry is name, family, size, weight, color, tracking, line height in
 em, and optionally `trimmed', and becomes style `bloom.t.NAME'.  A
@@ -612,7 +632,8 @@ style (the screen title's `titleLarge') keep Plex's natural 1.3 em.")
     "search-title-done")
   "Text roles the app strikes through: a finished heading's title.")
 
-(defconst bloom-design--screen-text-role-prefixes '("agenda-" "search-")
+(defconst bloom-design--screen-text-role-prefixes
+  '("agenda-" "search-" "metadata-")
   "Text roles that live in their screen's scope instead of the profile.
 The receiver caps the styles in effect at 256, the profile's and a screen
 scope's together; text roles only one screen uses would otherwise count
@@ -1036,6 +1057,74 @@ receiver insets."
            '(("error" . "error-soft") ("warning" . "warning-soft")
              ("info" . "info-soft")))))
 
+;;;; Metadata sheet
+
+(defun bloom-design-metadata-styles ()
+  "Return the metadata sheet's text roles and boxes: chips, field, dates.
+The sheet's own chips are 8 dp boxes, 11 by 7 dp inside; the resting
+one sits on the half-alpha raised surface, the active one on the soft
+fill of its ink."
+  (append
+   (bloom-design--text-role-styles "metadata-")
+   `(("bloom.metadata.chip"
+      . ,(bloom-design--box-style '(("corner_radius" dp 8)
+                                    ("background_color" color "chip-idle")
+                                    ("padding_horizontal" dp 11)
+                                    ("padding_vertical" dp 7.17))))
+     ;; Material's outlined field as the app themes it: the 26.4 dp
+     ;; placeholder line between 16 dp paddings, 4 dp corners, a 1 dp
+     ;; outline, 16 dp inside.
+     ("bloom.metadata.field"
+      . ,(bloom-design--box-style '(("height" dp 58.4) ("corner_radius" dp 4)
+                                    ("fill_width" bool t)
+                                    ("background_color" color "surface")
+                                    ("border_width" dp 1) ("border_color" color "outline")
+                                    ("padding_horizontal" dp 16))))
+     ;; The Add note dialog's multi-line field: the same outline, sized
+     ;; by its lines.
+     ("bloom.metadata.note-field"
+      . ,(bloom-design--box-style '(("corner_radius" dp 4) ("fill_width" bool t)
+                                    ("background_color" color "surface")
+                                    ("border_width" dp 1) ("border_color" color "outline")
+                                    ("padding_horizontal" dp 16) ("padding_vertical" dp 16))))
+     ;; Material's text buttons: 40 dp tall, 58 dp wide at least, 12 dp inside.
+     ("bloom.metadata.text-button"
+      . ,(bloom-design--box-style '(("height" dp 40) ("min_width" dp 58)
+                                    ("corner_radius" dp 20)
+                                    ("padding_horizontal" dp 12))))
+     ("bloom.metadata.dates"
+      . ,(bloom-design--box-style '(("corner_radius" dp 8) ("fill_width" bool t)
+                                    ("background_color" color "surface-raised")
+                                    ("padding_horizontal" dp 10)
+                                    ("padding_vertical" dp 9)))))
+   (mapcar (lambda (soft)
+             (cons (concat "bloom.metadata.chip-on." soft)
+                   (bloom-design--box-style
+                    `(("corner_radius" dp 8) ("background_color" color ,soft)
+                      ("padding_horizontal" dp 11) ("padding_vertical" dp 7.17)))))
+           '("success-soft" "warning-soft" "error-soft" "surface-raised"))))
+
+(defun bloom-design-dialog-profile ()
+  "Return the active Bloom profile with the app's AlertDialog surface.
+The Companion draws a dialog's window from the root scope's
+`chrome.dialog' slot.  The app's dialogs are Material's AlertDialog on
+the surface color: 28 dp corners, a 6 dp shadow, and on a phone 320 dp
+wide, which the platform's dialog width gives it."
+  (let* ((profile (copy-tree (jetpacs-design-active-profile bloom-design-profile-id)))
+         (styles (plist-get profile :styles))
+         (bindings (plist-get profile :component-styles)))
+    (setq profile
+          (plist-put profile :styles
+                     (cons (cons "bloom.dialog"
+                                 (bloom-design--box-style
+                                  '(("width" dp 320) ("corner_radius" dp 28)
+                                    ("padding" dp 0) ("elevation" dp 6)
+                                    ("background_color" color "surface"))))
+                           (assoc-delete-all "bloom.dialog" styles))))
+    (plist-put profile :component-styles
+               (cons '("chrome.dialog" . ("bloom.dialog"))
+                     (assoc-delete-all "chrome.dialog" bindings)))))
+
 ;;;; Edit mode
 
 (defconst bloom-design-star-colors
@@ -1215,6 +1304,20 @@ role passes through, since a role has no alpha to scale."
                     (= (length (plist-get value :value)) 7))
                (jetpacs-design-color
                 (concat "#66" (substring (plist-get value :value) 1)))
+             value)))))
+
+(defun bloom-design--derived-colors (colors)
+  "Return the translucent fills the app derives from COLORS.
+`chip-idle' is the metadata sheet's resting chip: the raised surface at
+half alpha.  A literal `#RRGGBB' gains the alpha; a theme role passes
+through, since a role has no alpha to scale."
+  (let ((value (cdr (assoc "surface-raised" colors))))
+    (list
+     (cons "chip-idle"
+           (if (and (equal (plist-get value :kind) "color")
+                    (= (length (plist-get value :value)) 7))
+               (jetpacs-design-color
+                (concat "#80" (substring (plist-get value :value) 1)))
              value)))))
 
 (defun bloom-design-color (name)

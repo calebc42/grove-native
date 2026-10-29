@@ -154,7 +154,8 @@ overdue and upcoming sections look different on other days.
 Bloom Native is plain Emacs Lisp under `elisp/`. Every module starts with
 `bloom-`:
 - `bloom-navigation.el` covers Notebooks and the Outline.
-- `bloom-read.el` and `bloom-edit.el` cover reading and editing a note.
+- `bloom-read.el` and `bloom-edit.el` cover reading and editing a note,
+  and `bloom-metadata.el` the metadata sheet over both.
 - `bloom-agenda.el` covers the Agenda.
 - `bloom-design.el` holds the design presets: the colours, type scale and
   styles copied from the Android app.

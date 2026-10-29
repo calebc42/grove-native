@@ -1831,6 +1831,7 @@ measured, so a style added anywhere is caught here, not on a device."
                         (length (plist-get profile :typography))))
          (shared (mapcar #'car (plist-get profile :styles))))
     (dolist (scope (list (bloom-design-agenda-styles)
+                         (bloom-design-metadata-styles)
                          (bloom-design-search-styles)
                          (bloom-design-settings-styles)))
       ;; A scope re-declaring a profile style adds nothing to the count.
@@ -2381,3 +2382,126 @@ measured, so a style added anywhere is caught here, not on a device."
         (should-not (string-search "Child body." folded))
         (should-not (string-search "Leaf" folded))
         (should (string-search " 1" folded))))))
+
+(ert-deftest bloom-metadata-sheet-is-deterministic-and-profile-valid ()
+  "The metadata sheet renders twice alike and rides the scaffold's sheet slot."
+  (let ((info (list :notebook-id "n1" :heading-id "h1" :headline "Finish deck"
+                    :todo "TODO" :priority "A" :tags '("work")
+                    :scheduled "<2026-10-23 Fri>" :deadline nil
+                    :properties nil :buffer nil))
+        (bloom-metadata--open (list :notebook-id "n1" :heading-id "h1")))
+    (cl-letf (((symbol-function 'jetpacs-org-mode-all-tags)
+               (lambda () '("home" "work"))))
+      (let* ((sheet (bloom-metadata-sheet info))
+             (json (jetpacs-node->canonical-json sheet)))
+        (should (equal json (jetpacs-node->canonical-json
+                             (bloom-metadata-sheet info))))
+        (dolist (text '("State" "Priority" "Tags" "Dates" "none" "TODO" "DONE"
+                        "#A" "#B" "#C" "Search or create tag" "work:"
+                        "tap an existing tag to remove it"
+                        "SCHEDULED <2026-10-23 Fri>" "+ Add note" "→ Refile"
+                        "+ Generate org-id"))
+          ;; Canonical JSON is the wire's UTF-8 bytes; search it that way.
+          (should (string-search (encode-coding-string (format "%S" text) 'utf-8)
+                                 json)))
+        ;; Only the vault's other tags complete the field.
+        (should (string-search "\"suggestions\":[\"home\"]" json))
+        (should-not (string-search "DEADLINE" json))
+        (should (jetpacs-check-profile
+                 (jetpacs-design-profile-scope (bloom-design-profile) (list sheet))
+                 'app))
+        (let ((args (bloom-metadata-scaffold-args info)))
+          (should (equal (plist-get args :sheet-state) "expanded"))
+          (should (plist-get args :on-sheet-change)))
+        ;; With an ID the org-id link goes; with no dates the pill invites one.
+        (let ((json (jetpacs-node->canonical-json
+                     (bloom-metadata-sheet
+                      (append '(:properties (("ID" . "x")) :scheduled nil)
+                              info)))))
+          (should-not (string-search "Generate org-id" json))
+          (should (string-search (encode-coding-string "set date…" 'utf-8)
+                                 json)))))
+    (should-not (bloom-metadata-scaffold-args
+                 (list :notebook-id "n1" :heading-id "other")))
+    (let ((bloom-metadata--open nil))
+      (should-not (bloom-metadata-scaffold-args info)))))
+
+(ert-deftest bloom-metadata-changes-go-through-org-and-follow-the-heading ()
+  "State, priority, tags, notes and org-ids are Org's own edits of the note."
+  (let* ((file (make-temp-file "bloom-metadata" nil ".org"
+                               "* TODO Original :work:\nBody.\n* Keep\n"))
+         (ebp-org-roots (list (file-name-directory file)))
+         (org-id-track-globally nil)
+         (buffer (find-file-noselect file t))
+         (ref (with-current-buffer buffer
+                (org-mode)
+                (goto-char (point-min))
+                (ebp-org-ref-at-point)))
+         (bloom-document--current (list :notebook-id "n" :heading-id "h"))
+         (bloom-metadata--open (list :notebook-id "n" :heading-id "h"))
+         followed)
+    (unwind-protect
+        (cl-letf (((symbol-function 'bloom-library-resolve-heading)
+                   (lambda (&rest _) ref))
+                  ((symbol-function 'bloom-document--after-mutation)
+                   (lambda (_notebook heading) (setq followed heading)))
+                  ((symbol-function 'bloom-document--mode)
+                   (lambda (&rest _) 'read)))
+          ;; Each change hands back the heading's id; the next one uses it,
+          ;; as the re-pushed sheet's actions do.
+          (cl-flet ((note () (with-current-buffer buffer (buffer-string)))
+                    (hid () (plist-get bloom-document--current :heading-id)))
+            (bloom-metadata--set-priority "n" (hid) "B")
+            (should (string-prefix-p "* TODO [#B] Original" (note)))
+            (should-error (bloom-metadata--set-priority "n" (hid) "Z")
+                          :type 'ebp-org-refused)
+            (bloom-metadata--set-priority "n" (hid) "")
+            (should (string-prefix-p "* TODO Original" (note)))
+            (bloom-metadata--set-tags "n" (hid) (lambda (tags) (append tags '("home"))))
+            (should (string-match-p "\\`\\* TODO Original +:work:home:" (note)))
+            (bloom-metadata--set-tags "n" (hid) (lambda (tags) (remove "work" tags)))
+            (should (string-match-p "\\`\\* TODO Original +:home:" (note)))
+            (should (equal (bloom-metadata--typed-tags "a b, c") '("a" "b" "c")))
+            (should-error (bloom-metadata--typed-tags "bad tag!")
+                          :type 'ebp-org-refused)
+            (bloom-metadata--add-note "n" (hid) "Hello\nthere")
+            (should (string-match-p
+                     ":LOGBOOK:\n- Note taken on \\[[^]]+\\] \\\\\\\\\n  Hello\n  there\n:END:"
+                     (note)))
+            (bloom-metadata--set-state "n" (hid) "DONE")
+            (should (string-prefix-p "* DONE Original" (note)))
+            (should-error (bloom-metadata--set-state "n" (hid) "WAITING")
+                          :type 'ebp-org-refused)
+            (bloom-metadata--set-state "n" (hid) "")
+            (should (string-prefix-p "* Original" (note)))
+            ;; A new ID re-identifies the heading; the document follows.
+            (let ((before (hid))
+                  (after (bloom-metadata--mutate "n" (hid) #'org-id-get-create)))
+              (should (string-match-p ":ID: +[-[:xdigit:]]+" (note)))
+              (should-not (equal before after))
+              (should (equal followed after))
+              (should (equal bloom-document--current
+                             (list :notebook-id "n" :heading-id after)))
+              (should (equal (plist-get bloom-metadata--open :heading-id) after)))
+            ;; The second heading is untouched throughout.
+            (should (string-suffix-p "* Keep\n" (note)))))
+      (when (buffer-live-p buffer)
+        (with-current-buffer buffer (set-buffer-modified-p nil))
+        (kill-buffer buffer))
+      (delete-file file))))
+
+(ert-deftest bloom-metadata-note-dialog-carries-the-apps-alert-surface ()
+  "The Add note dialog's root scope binds the AlertDialog surface it needs."
+  (let* ((dialog (bloom-metadata--note-dialog "Finish deck"))
+         (json (jetpacs-node->canonical-json dialog)))
+    (should (equal (plist-get dialog :t) "jetpacs.design_scope"))
+    (should (string-search "\"slot\":\"chrome.dialog\",\"styles\":[\"bloom.dialog\"]" json))
+    (should (string-search "\"capture_fields\":[\"bloom-metadata-note\"]" json))
+    (dolist (text '("Add note" "Finish deck" "Note contents" "Cancel" "Add"))
+      (should (string-search (format "%S" text) json)))
+    (should (jetpacs-check-profile dialog 'dialog))
+    ;; The profile the screens use keeps its own dialog binding.
+    (should-not (assoc "bloom.dialog"
+                       (plist-get (jetpacs-design-active-profile
+                                   bloom-design-profile-id)
+                                  :styles)))))

@@ -33,6 +33,9 @@
 (require 'bloom-design)
 (require 'bloom-read)
 
+(declare-function bloom-metadata-open-action "bloom-metadata" (info))
+(declare-function bloom-metadata-scaffold-args "bloom-metadata" (info))
+
 (declare-function bloom-document-write-subtree "bloom-document"
                   (notebook-id heading-id revision value))
 (declare-function bloom-document-revision "bloom-document"
@@ -443,7 +446,8 @@ BUFFER is the edit session, whose state colors the save mark."
      (jetpacs-design-active-profile bloom-design-profile-id)
      (list
       (jetpacs-with-semantics
-       (jetpacs-scaffold
+       (apply
+        #'jetpacs-scaffold
         :top-bar (bloom-edit--top-bar info back buffer)
         :body
         (jetpacs-design-scope
@@ -465,11 +469,8 @@ BUFFER is the edit session, whose state colors the save mark."
                 "editor.chromeless" '("bloom.edit-surface"))
                (jetpacs-design-component-style
                 "editor.text" '("bloom.edit-text"))))
-        :fab (bloom-read--fab
-              (jetpacs-action "bloom.document.planning"
-                              :args (list :notebook-id (plist-get info :notebook-id)
-                                          :heading-id (plist-get info :heading-id)))
-              "Open metadata"))
+        :fab (bloom-read--fab (bloom-metadata-open-action info) "Open metadata")
+        (bloom-metadata-scaffold-args info))
        :pane-title (or (plist-get info :headline) "Note"))))))
 
 (defun bloom-edit-on-save (_args params)

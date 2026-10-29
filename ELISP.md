@@ -38,6 +38,13 @@ information architecture and visual workflows.
   committed in one atomic Org mutation, including repeater cookies. Older
   month-grid member profiles receive colored mark fallbacks instead of
   `day_styles`.
+- The metadata sheet (`bloom-metadata.el`) behind the read and edit menu
+  button: TODO state and priority chips, tags, the planning pill, Add note,
+  Refile and Generate org-id. It rides the document scaffold's modal
+  `sheet` slot, so each tap is an ordinary action that Org applies before
+  the screen is re-pushed with the sheet still open. A device dismissal
+  reports `hidden` and the next push leaves the sheet out. State changes
+  go through `ebp-org-toggle-todo`, so Org's logging and repeaters apply.
 - Native Org search: text/Boolean/brace-regexp queries use `org-search-view`,
   while structured tag, TODO, and property matches use `org-tags-view`.
   Invalid expressions keep the last valid result set visible.

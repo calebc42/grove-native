@@ -24,6 +24,9 @@
 (require 'bloom-design)
 (require 'bloom-library)
 
+(declare-function bloom-metadata-open-action "bloom-metadata" (info))
+(declare-function bloom-metadata-scaffold-args "bloom-metadata" (info))
+
 (defvar bloom-read--folded (make-hash-table :test #'equal)
   "Note key to the heading indexes folded in its read view.")
 
@@ -502,7 +505,8 @@ tap switches back to Read."
      (jetpacs-design-active-profile bloom-design-profile-id)
      (list
       (jetpacs-with-semantics
-       (jetpacs-scaffold
+       (apply
+        #'jetpacs-scaffold
         :top-bar (bloom-read--top-bar info back)
         :body
         (jetpacs-with-attrs
@@ -513,12 +517,8 @@ tap switches back to Read."
                         (list (jetpacs-spacer :height 40)
                               (jetpacs-spacer :height 48))))
          :pad '(:start 24 :end 24))
-        :fab (bloom-read--fab
-              (jetpacs-action "bloom.document.mode"
-                              :args (list :notebook-id (plist-get info :notebook-id)
-                                          :heading-id (plist-get info :heading-id)
-                                          :mode "edit"))
-              "Open metadata"))
+        :fab (bloom-read--fab (bloom-metadata-open-action info) "Open metadata")
+        (bloom-metadata-scaffold-args info))
        :pane-title (or (plist-get info :headline) "Note"))))))
 
 ;;;; Actions

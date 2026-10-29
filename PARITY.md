@@ -25,6 +25,13 @@ the app draws its own glyphs, such as the back arrow and the menu icon.
 - **Search:** the field row, the result count, the Advanced toggle, the Quick
   Start cards, saved searches, results grouped by notebook with the matched
   words highlighted, and the Filters bar.
+- **Metadata sheet:** the menu button in read and edit mode opens it.
+  The State and Priority chips, the Tags field and colon row, the Dates
+  pill, and the Add note, Refile and Generate org-id links match within
+  three pixels. Each tap is an Org edit, and the sheet stays open showing
+  the new values. In edit mode the note is saved first. The Add note
+  dialog matches the app's AlertDialog and logs into the LOGBOOK where Org
+  puts notes.
 - **Settings layout:** the root page's rounded groups and rows, section
   labels, the segmented controls and Material switches on its pages. The
   pages hold Bloom's own options, and Bloom appears beside Jetpacs, Emacs,
@@ -36,8 +43,13 @@ the app draws its own glyphs, such as the back arrow and the menu icon.
   button and scroll-jump buttons. Bloom has none of these.
 - **Edit mode, scrolling:** the app's 18 dp top gap scrolls away with the
   text. Bloom's stays fixed.
-- **Edit menu button:** the app opens a metadata sheet for state, priority,
-  tags and dates. Bloom opens its planning screen instead.
+- **Metadata sheet details:** the app's Favorite link pins a note to the
+  drawer, and Bloom has no note favorites yet. The app lists a note's
+  plain active timestamps under the dates. Tag suggestions use the
+  Companion's word completion, not the app's popup above the field. The
+  Dates pill and Refile open Bloom's older planning screen and refile
+  prompt. In Add note, the placeholder sits in the middle of the field,
+  where the app puts it on the first line.
 - **Agenda swipes:** the app offers a "Note" cell that logs a note into the
   LOGBOOK, and Bloom doesn't. The app also shows an undo snackbar after each
   change. Bloom shows a plain notice after "Move to today" only.
@@ -83,8 +95,6 @@ look, not the app's.
 
 ### No Bloom equivalent yet
 
-- **Metadata sheet:** state, priority and tags, plus dates, Add note, Refile,
-  Favorite and Generate org-id.
 - **Sheets:** the state picker, the link picker and linked references.
 - **Dailies:** the daily note screen and its date picker.
 - **Read File:** a whole file in read mode.
@@ -106,5 +116,8 @@ These need Jetpacs or Companion work. Bloom can't fix them alone.
 - **Negative letter spacing:** design dimensions reject values below zero.
 - **Scroll-aware insets:** an editor or list can't let its top padding scroll
   away with its content.
+- **Modal sheet surface:** the app's sheets have 24 dp corners on the
+  surface color. The Companion's modal sheet keeps Material's corners and
+  container, because no design slot reaches it.
 - **Undo snackbar:** a Bloom-authored snackbar with an Undo action needs a
   timed, dismissible receiver presentation.
