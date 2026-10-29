@@ -1830,8 +1830,15 @@ measured, so a style added anywhere is caught here, not on a device."
          (in-profile (+ (length (plist-get profile :styles))
                         (length (plist-get profile :typography))))
          (shared (mapcar #'car (plist-get profile :styles))))
+    ;; The State picker opens over Search, so its styles count with Search's.
     (dolist (scope (list (bloom-design-agenda-styles)
                          (bloom-design-metadata-styles)
+                         (append (bloom-design-search-styles)
+                                 (seq-filter (lambda (style)
+                                               (member (car style) '("bloom.agenda.hairline"
+                                                                     "bloom.agenda.row")))
+                                             (bloom-design-agenda-styles))
+                                 (bloom-metadata-picker-styles))
                          (bloom-design-search-styles)
                          (bloom-design-settings-styles)))
       ;; A scope re-declaring a profile style adds nothing to the count.
@@ -2505,3 +2512,47 @@ measured, so a style added anywhere is caught here, not on a device."
                        (plist-get (jetpacs-design-active-profile
                                    bloom-design-profile-id)
                                   :styles)))))
+
+(ert-deftest bloom-library-search-survives-a-projection-reset ()
+  "A refresh after an Org edit runs the open search again, keeping its view."
+  (let ((bloom-library--search-snapshot nil)
+        (runs 0))
+    (cl-letf (((symbol-function 'bloom-library-search-rows)
+               (lambda (&rest _) (setq runs (1+ runs)) nil)))
+      (bloom-library-search "garage" "text"
+                            '(:id "v1" :label "Garage" :source "bloom" :kind "text"))
+      (let ((before (bloom-library-search-snapshot)))
+        (bloom-library-reset-projections)
+        (should (equal (plist-get (bloom-library-search-snapshot) :query) ""))
+        (bloom-library-search-again before)
+        (should (= runs 2))
+        (should (equal (plist-get (bloom-library-search-snapshot) :query) "garage"))
+        (should (equal (plist-get (bloom-library-search-snapshot) :view-id) "v1")))
+      ;; A blank search stays blank and runs nothing.
+      (bloom-library-search-again '(:query "" :mode "text"))
+      (should (= runs 2)))))
+
+(ert-deftest bloom-state-picker-sheet-and-swipe-sides-match-the-app ()
+  "The State picker lists none and every keyword; panels sit on the app's sides."
+  (let* ((bloom-metadata--picker
+          (list :notebook-id "n1" :heading-id "h1" :screen 'outline
+                :title "Call the dentist" :todo "TODO"
+                :keywords '(("TODO" "IN-PROGRESS" "DONE") "DONE")))
+         (args (bloom-metadata-state-scaffold-args 'outline))
+         (json (jetpacs-node->canonical-json (plist-get args :sheet))))
+    (should (equal (plist-get args :sheet-state) "expanded"))
+    (should-not (bloom-metadata-state-scaffold-args 'search))
+    (dolist (text '("STATE" "Call the dentist" "none" "TODO" "IN-PROGRESS" "DONE"))
+      (should (string-search (format "%S" text) json)))
+    (should (string-search "\"action\":\"bloom.state.pick\"" json))
+    (should (string-search "bloom.metadata.chip-on.warning-soft" json))
+    (should (jetpacs-check-profile
+             (jetpacs-design-profile-scope (bloom-design-profile)
+                                           (list (plist-get args :sheet)))
+             'app)))
+  ;; The outline's start side is the heading's own panel, its end the structure.
+  (let ((start (jetpacs-node->canonical-json
+                (bloom-navigation--outline-swipe "n1" "h1"))))
+    (should (string-search "\"label\":\"State\"" start))
+    (should (string-search "\"label\":\"Note\"" start))
+    (should (string-search "bloom.state.open" start))))

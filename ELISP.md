@@ -45,6 +45,9 @@ information architecture and visual workflows.
   the screen is re-pushed with the sheet still open. A device dismissal
   reports `hidden` and the next push leaves the sheet out. State changes
   go through `ebp-org-toggle-todo`, so Org's logging and repeaters apply.
+- The State picker sheet, from a swipe on an Outline row or a Search
+  result. A Bloom refresh after an Org edit runs the open search again, so
+  Search keeps its query and shows the change.
 - Native Org search: text/Boolean/brace-regexp queries use `org-search-view`,
   while structured tag, TODO, and property matches use `org-tags-view`.
   Invalid expressions keep the last valid result set visible.

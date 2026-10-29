@@ -35,6 +35,7 @@
 (require 'bloom-library)
 (require 'bloom-views)
 (require 'bloom-agenda)
+(require 'bloom-metadata)
 
 (defvar bloom-navigation--line-rounding)
 
@@ -455,31 +456,40 @@ TERMS are the query words to highlight in the title."
       :variant "filled"
       :on-tap (bloom-document-open-action (plist-get row :notebook-id)
                                           (plist-get row :heading-id))
+      ;; As the app's rows: to the right Done, when the row can finish,
+      ;; then State; to the left Schedule, then Reveal.
       :swipe-start
+      (let ((state (jetpacs-swipe-action
+                    "State" :icon "autorenew" :color (bloom-design-opaque-color "warning-soft")
+                    :on-trigger (bloom-metadata-state-action
+                                 (plist-get row :notebook-id)
+                                 (plist-get row :heading-id) 'search))))
+        (if (and keyword (not done))
+            (jetpacs-swipe
+             (list (jetpacs-swipe-action
+                    "Done" :icon "check" :color (bloom-design-opaque-color "success-soft")
+                    :on-trigger (jetpacs-action
+                                 "bloom.agenda.toggle"
+                                 :args (list :notebook-id (plist-get row :notebook-id)
+                                             :heading-id (plist-get row :heading-id))))
+                   state)
+             :commit t)
+          (jetpacs-swipe (list state))))
+      :swipe-end
       (jetpacs-swipe
        (list (jetpacs-swipe-action
-              "Schedule" :icon "calendar_month" :color "primary"
+              "Schedule" :icon "calendar_month" :color (bloom-design-opaque-color "info-soft")
               :on-trigger (jetpacs-action
                            "bloom.document.planning"
                            :args (list :notebook-id (plist-get row :notebook-id)
                                        :heading-id (plist-get row :heading-id)
                                        :focus "scheduled")))
              (jetpacs-swipe-action
-              "Reveal" :icon "menu_book" :color "secondary"
+              "Reveal" :icon "menu_book" :color (bloom-design-opaque-color "accent-soft")
               :on-trigger (jetpacs-action
                            "bloom.agenda.reveal"
                            :args (list :notebook-id (plist-get row :notebook-id)
-                                       :heading-id (plist-get row :heading-id))))))
-      :swipe-end
-      (and keyword (not done)
-           (jetpacs-swipe
-            (list (jetpacs-swipe-action
-                   "Done" :icon "check" :color "primary"
-                   :on-trigger (jetpacs-action
-                                "bloom.agenda.toggle"
-                                :args (list :notebook-id (plist-get row :notebook-id)
-                                            :heading-id (plist-get row :heading-id)))))
-            :commit t)))
+                                       :heading-id (plist-get row :heading-id)))))))
      :key (jetpacs-wire-id "search-row" (plist-get row :heading-id)))))
 
 (defun bloom-search--group (group today &optional terms)
@@ -583,7 +593,8 @@ TERMS are the query words to highlight."
        (list
       (jetpacs-with-semantics
        (append
-        (jetpacs-scaffold
+        (apply
+         #'jetpacs-scaffold
          :top-bar
          (jetpacs-design-scope
           nil nil
@@ -626,7 +637,8 @@ TERMS are the query words to highlight."
             (bloom-search--filters-bar)
             :fill t))
           :component-styles
-          (list (jetpacs-design-component-style "card.filled" '("bloom.agenda.row")))))
+          (list (jetpacs-design-component-style "card.filled" '("bloom.agenda.row"))))
+         (bloom-metadata-state-scaffold-args 'search))
         (list :fab nil))
        :pane-title "Search")))))))
 

@@ -467,8 +467,10 @@ Bloom through the same presenter the reader used."
 
 (defun bloom-document--after-mutation (notebook-id heading-id)
   "Refresh Bloom projections after mutating NOTEBOOK-ID and HEADING-ID."
-  (bloom-library-reset-projections)
-  (bloom-library-refresh)
+  (let ((search (bloom-library-search-snapshot)))
+    (bloom-library-reset-projections)
+    (bloom-library-refresh)
+    (bloom-library-search-again search))
   (bloom-org-refresh)
   (ignore-errors (bloom-library-outline-refresh notebook-id))
   (ignore-errors (bloom-library-document-refresh notebook-id heading-id)))

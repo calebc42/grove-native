@@ -1237,6 +1237,22 @@ projection.  Failure retains the last successful rows behind a safe error."
     (bloom-library-refresh)
     t))
 
+(defun bloom-library-search-again (snapshot)
+  "Run SNAPSHOT's query again, so its rows show the notes as they are now.
+SNAPSHOT is a `bloom-library-search-snapshot' taken before a projection
+reset.  A blank query, or an Emacs custom view, runs nothing; a query
+that now fails keeps the reset's empty result."
+  (let ((query (plist-get snapshot :query)))
+    (when (and (stringp query) (not (string-blank-p query)))
+      (ignore-errors
+        (bloom-library-search
+         query (plist-get snapshot :mode)
+         (and (plist-get snapshot :view-id)
+              (list :id (plist-get snapshot :view-id)
+                    :label (plist-get snapshot :view-label)
+                    :source (plist-get snapshot :view-source)
+                    :kind (plist-get snapshot :view-kind))))))))
+
 (defun bloom-library-reset-projections ()
   "Forget derived outline, document, heading, and search projections."
   (clrhash bloom-library--heading-refs)

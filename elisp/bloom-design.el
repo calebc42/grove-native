@@ -550,6 +550,8 @@ The order is the app's `MONOGRAM_PALETTE_KEYS', which its name hash indexes.")
     ("read-count" "plex-mono" 12 400 nil)
     ("read-chip" "plex-mono" 12.5 400 nil)
     ("read-fab" "plex-sans" 20 400 "on-primary")
+    ;; A swipe cell's label; the receiver inks it for the cell's fill.
+    ("swipe-label" "plex-sans" 9 500 nil 0 1.3 trimmed)
     ("agenda-day" "plex-sans" 21 600 "on-background")
     ("agenda-date" "plex-mono" 12.5 400 "muted")
     ("agenda-levers" "plex-sans" 15 400 nil)
@@ -614,6 +616,7 @@ The order is the app's `MONOGRAM_PALETTE_KEYS', which its name hash indexes.")
     ;; box, which centres them; restored leading would only grow the box.
     ("metadata-field" "plex-sans" 14 400 "on-background" 0 1.3 trimmed)
     ("metadata-note" "plex-sans" 16 400 "on-background" 0 1.125 trimmed)
+    ("metadata-picker-title" "plex-sans" 13.5 400 "muted")
     ("metadata-cancel" "plex-sans" 14 500 "muted" 0 1.43 trimmed)
     ("metadata-confirm" "plex-sans" 14 600 "primary" 0 1.43 trimmed)
     ("metadata-placeholder" "plex-sans" 16 400 "faint" 0 1.65 trimmed))
@@ -1074,6 +1077,10 @@ fill of its ink."
      ;; Material's outlined field as the app themes it: the 26.4 dp
      ;; placeholder line between 16 dp paddings, 4 dp corners, a 1 dp
      ;; outline, 16 dp inside.
+     ;; The State picker's chips are roomier: 13 by 9 dp inside.
+     ("bloom.metadata.chip-large"
+      . ,(bloom-design--box-style '(("padding_horizontal" dp 13)
+                                    ("padding_vertical" dp 9.17))))
      ("bloom.metadata.field"
       . ,(bloom-design--box-style '(("height" dp 58.4) ("corner_radius" dp 4)
                                     ("fill_width" bool t)
@@ -1433,7 +1440,7 @@ never sends a style reference the receiver cannot resolve."
     ("list-item.title" . ("typography.item-title"))
     ("list-item.subtitle" . ("typography.caption" "bloom.muted"))
     ("swipe.cell" . ("bloom.swipe-cell"))
-    ("swipe.label" . ("typography.metadata"))
+    ("swipe.label" . ("bloom.t.swipe-label"))
     ("swipe.popup" . ("bloom.popup"))
     ("swipe.popup-button" . ("bloom.swipe-cell"))
     ("action.container" . ("bloom.interactive" "bloom.action"))

@@ -245,8 +245,10 @@ The returned plist is a copy and never belongs in a Jetpacs node tree."
 (defun bloom-org--run-scheduled-refresh ()
   "Run and clear Bloom's coalesced library and agenda refresh."
   (setq bloom-org--refresh-timer nil)
-  (bloom-library-reset-projections)
-  (bloom-library-refresh)
+  (let ((search (bloom-library-search-snapshot)))
+    (bloom-library-reset-projections)
+    (bloom-library-refresh)
+    (bloom-library-search-again search))
   (bloom-org-refresh))
 
 (defun bloom-org-schedule-refresh (&rest _ignored)

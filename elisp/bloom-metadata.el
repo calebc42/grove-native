@@ -50,6 +50,12 @@
 (defvar bloom-metadata--open nil
   "The note whose sheet is up, as (:notebook-id ID :heading-id ID), or nil.")
 
+(defvar bloom-metadata--picker nil
+  "The State picker that is up, or nil.
+A plist of the heading's opaque :notebook-id and :heading-id, its :title
+and :todo, its notebook's (KEYWORDS . DONE) as :keywords, and the
+:screen it opened over, `outline' or `search'.")
+
 (defconst bloom-metadata--tag-field "bloom-metadata-tag"
   "The id of the sheet's tag field, captured by the tag action.")
 
@@ -68,7 +74,9 @@
 (defconst bloom-metadata--verbs
   '("bloom.metadata.open" "bloom.metadata.sheet" "bloom.metadata.set"
     "bloom.metadata.tag" "bloom.metadata.dates" "bloom.metadata.note"
-    "bloom.metadata.refile" "bloom.metadata.org-id")
+    "bloom.metadata.refile" "bloom.metadata.org-id"
+    "bloom.state.open" "bloom.state.pick" "bloom.state.close"
+    "bloom.note.add")
   "Action names owned by the metadata sheet.")
 
 ;;;; Identity
@@ -120,12 +128,15 @@ rounds up to on the device."
   (jetpacs-with-attrs (bloom-metadata--text "label" text)
                       :pad '(:top 18 :bottom 8.33)))
 
-(defun bloom-metadata--chip (label active ink soft action)
+(defun bloom-metadata--chip (label active ink soft action &optional large)
   "Return a state chip LABEL in INK; ACTIVE fills it with SOFT.
 A tap dispatches ACTION.  The ink always paints the label, as the app's,
-so a done keyword reads green whether or not it is the current state."
+so a done keyword reads green whether or not it is the current state.
+LARGE is the State picker's roomier chip."
   (jetpacs-design-styled
-   (list (if active (concat "bloom.metadata.chip-on." soft) "bloom.metadata.chip"))
+   (append
+    (list (if active (concat "bloom.metadata.chip-on." soft) "bloom.metadata.chip"))
+    (and large '("bloom.metadata.chip-large")))
    (list (jetpacs-with-semantics
           (jetpacs-box (bloom-metadata--text (if active "chip-on" "chip") label ink)
                        :on-tap action)
@@ -143,7 +154,7 @@ so a done keyword reads green whether or not it is the current state."
         '("A" "B" "C"))))
 
 (defun bloom-metadata--state-chips (info)
-  "Return the State row: none, then every keyword of the notebook."
+  "Return document INFO's State row: none, then its notebook's keywords."
   (let* ((lists (bloom-metadata--keywords info))
          (current (plist-get info :todo)))
     (apply
@@ -170,7 +181,7 @@ so a done keyword reads green whether or not it is the current state."
     ("A" "error") ("B" "warning") ("C" "success") (_ "muted")))
 
 (defun bloom-metadata--priority-chips (info)
-  "Return the Priority row: none, then the notebook's priority letters."
+  "Return document INFO's Priority row: none, then its priority letters."
   (let ((current (plist-get info :priority)))
     (apply
      #'jetpacs-flow-row
@@ -197,7 +208,7 @@ so a done keyword reads green whether or not it is the current state."
                 (or (ignore-errors (jetpacs-org-mode-all-tags)) nil))))
 
 (defun bloom-metadata--tag-field (info)
-  "Return the tag field: typing completes a vault tag, Done adds it."
+  "Return document INFO's tag field: it completes vault tags, Done adds one."
   ;; The field's own slots: the app's outlined box, its 14 sp text and the
   ;; placeholder Material draws in the theme's 16 sp body.
   (jetpacs-design-scope
@@ -280,7 +291,7 @@ so a done keyword reads green whether or not it is the current state."
    :name label))
 
 (defun bloom-metadata--links (info)
-  "Return the row of links below the dates: note, refile, org-id."
+  "Return document INFO's links below the dates: note, refile, org-id."
   (apply
    #'jetpacs-flow-row
    (append
@@ -325,6 +336,74 @@ receiver forgets the last dismissal."
     (list :sheet (bloom-metadata-sheet info)
           :sheet-state "expanded"
           :on-sheet-change (bloom-metadata--action "bloom.metadata.sheet" info))))
+
+;;;; The State picker
+
+(defun bloom-metadata-state-action (notebook-id heading-id screen)
+  "Return the action opening the State picker for NOTEBOOK-ID's HEADING-ID.
+SCREEN is the screen it opens over, `outline' or `search'."
+  (jetpacs-action "bloom.state.open"
+                  :args (list :notebook-id notebook-id :heading-id heading-id
+                              :screen (symbol-name screen))))
+
+(defun bloom-metadata-picker-styles ()
+  "Return the metadata styles the State picker draws with."
+  (seq-filter (lambda (style)
+                (or (member (car style)
+                            '("bloom.t.metadata-label" "bloom.t.metadata-picker-title"
+                              "bloom.t.metadata-chip" "bloom.t.metadata-chip-on"
+                              "bloom.metadata.chip" "bloom.metadata.chip-large"))
+                    (string-prefix-p "bloom.metadata.chip-on." (car style))))
+              (bloom-design-metadata-styles)))
+
+(defun bloom-metadata-state-sheet (picker)
+  "Return the app's State picker sheet for PICKER."
+  (let* ((args (list :notebook-id (plist-get picker :notebook-id)
+                     :heading-id (plist-get picker :heading-id)))
+         (lists (plist-get picker :keywords))
+         (current (plist-get picker :todo))
+         (pick (lambda (value)
+                 (jetpacs-action "bloom.state.pick"
+                                 :args (append args (list :value value))))))
+    ;; Only the picker's own styles: it opens over Search, whose scope
+    ;; already takes most of the receiver's 256 styles in effect.
+    (bloom-design-screen-scope
+     (bloom-metadata-picker-styles)
+     (list
+      (jetpacs-with-attrs
+       (jetpacs-column
+        (bloom-metadata--text "label" "STATE")
+        (jetpacs-with-attrs
+         (jetpacs-design-styled
+          '("bloom.t.metadata-picker-title")
+          (list (jetpacs-text (or (plist-get picker :title) "") :max-lines 1)))
+         :pad '(:top 4.33 :bottom 13.67))
+        (apply
+         #'jetpacs-flow-row
+         (append
+          (list (bloom-metadata--chip "none" (null current) "muted" "surface-raised"
+                                      (funcall pick "") t))
+          (mapcar (lambda (keyword)
+                    (let ((done (member keyword (cdr lists))))
+                      (bloom-metadata--chip
+                       keyword (equal keyword current)
+                       (if done "success" "warning")
+                       (if done "success-soft" "warning-soft")
+                       (funcall pick keyword) t)))
+                  (car lists))
+          (list :spacing 8 :run-spacing 8)))
+        :fill t)
+       ;; Measured on device: the sheet rises from the bottom, and 29.67 dp
+       ;; below the chips sets them on the app's pixels.
+       :pad '(:start 22 :end 22 :bottom 29.67))))))
+
+(defun bloom-metadata-state-scaffold-args (screen)
+  "Return the scaffold's sheet arguments for the picker over SCREEN, or nil."
+  (when (and bloom-metadata--picker
+             (eq (plist-get bloom-metadata--picker :screen) screen))
+    (list :sheet (bloom-metadata-state-sheet bloom-metadata--picker)
+          :sheet-state "expanded"
+          :on-sheet-change (jetpacs-action "bloom.state.close"))))
 
 ;;;; The Add note dialog
 
@@ -579,33 +658,104 @@ Org owns the change, its logging and repeaters, through the shared toggle."
                                     (plist-get args :heading-id)
                                     params focus))))
 
+(defun bloom-metadata--ask-note (notebook-id heading-id headline params)
+  "Ask for a note to log under NOTEBOOK-ID's HEADING-ID, titled HEADLINE.
+PARAMS are the opening event's, whose surface the change refreshes."
+  (jetpacs-flow-continue
+   (lambda ()
+     (with-jetpacs-owner bloom-owner
+       (jetpacs-dialog-slot-show
+        (jetpacs-wire-id "bloom-note" heading-id)
+        (bloom-metadata--note-dialog headline)
+        :params params
+        :on-submit
+        (lambda (fields)
+          (let ((text (plist-get fields bloom-metadata--note-key)))
+            (when (and (stringp text) (not (string-blank-p text)))
+              (bloom-metadata--handling "note"
+                (bloom-metadata--add-note notebook-id heading-id
+                                          (string-trim text))
+                (jetpacs-app-defer-refresh params))))))))))
+
 (defun bloom-metadata--on-note (args params)
   "Close the sheet and ask for a note to log under ARGS' heading, on PARAMS."
   (if (not (bloom-metadata--current-p args))
       'stale
     (bloom-metadata--close)
     (jetpacs-app-defer-refresh params)
-    (let ((notebook-id (plist-get args :notebook-id))
-          (heading-id (plist-get args :heading-id))
-          (headline (or (ignore-errors
-                          (plist-get (bloom-document--current-info) :headline))
-                        "")))
-      (jetpacs-flow-continue
-       (lambda ()
-         (with-jetpacs-owner bloom-owner
-           (jetpacs-dialog-slot-show
-            (jetpacs-wire-id "bloom-note" heading-id)
-            (bloom-metadata--note-dialog headline)
-            :params params
-            :on-submit
-            (lambda (fields)
-              (let ((text (plist-get fields bloom-metadata--note-key)))
-                (when (and (stringp text) (not (string-blank-p text)))
-                  (bloom-metadata--handling "note"
-                    (bloom-metadata--add-note notebook-id heading-id
-                                              (string-trim text))
-                    (jetpacs-app-defer-refresh params))))))))))
+    (bloom-metadata--ask-note
+     (plist-get args :notebook-id) (plist-get args :heading-id)
+     (or (ignore-errors (plist-get (bloom-document--current-info) :headline)) "")
+     params)
     'accepted))
+
+(defun bloom-metadata--heading-facts (notebook-id heading-id)
+  "Return NOTEBOOK-ID's HEADING-ID as (:title T :todo K :keywords (KW . DONE)).
+Signal `ebp-org-unresolved' when the heading is gone."
+  (let* ((ref (or (bloom-library-resolve-heading notebook-id heading-id)
+                  (signal 'ebp-org-unresolved nil)))
+         (marker (ebp-org-resolve-ref ref)))
+    (unwind-protect
+        (with-current-buffer (marker-buffer marker)
+          (org-with-wide-buffer
+           (goto-char marker)
+           (let ((components (org-heading-components)))
+             (list :title (or (nth 4 components) "")
+                   :todo (nth 2 components)
+                   :keywords (cons (copy-sequence org-todo-keywords-1)
+                                   (copy-sequence org-done-keywords))))))
+      (set-marker marker nil))))
+
+(defun bloom-metadata--on-note-add (args params)
+  "Ask for a note to log under ARGS' heading from a row's swipe, on PARAMS."
+  (let ((notebook-id (plist-get args :notebook-id))
+        (heading-id (plist-get args :heading-id)))
+    (if (not (and (stringp notebook-id) (stringp heading-id)))
+        'rejected
+      (condition-case nil
+          (let ((facts (bloom-metadata--heading-facts notebook-id heading-id)))
+            (bloom-metadata--ask-note notebook-id heading-id
+                                      (plist-get facts :title) params)
+            'accepted)
+        (ebp-org-unresolved 'stale)))))
+
+(defun bloom-metadata--on-state-open (args params)
+  "Raise the State picker for ARGS' heading over its screen, for PARAMS."
+  (let ((notebook-id (plist-get args :notebook-id))
+        (heading-id (plist-get args :heading-id))
+        (screen (plist-get args :screen)))
+    (if (not (and (stringp notebook-id) (stringp heading-id)
+                  (member screen '("outline" "search"))))
+        'rejected
+      (condition-case nil
+          (progn
+            (setq bloom-metadata--picker
+                  (append (list :notebook-id notebook-id :heading-id heading-id
+                                :screen (intern screen))
+                          (bloom-metadata--heading-facts notebook-id heading-id)))
+            (jetpacs-app-defer-refresh params)
+            'accepted)
+        (ebp-org-unresolved 'stale)))))
+
+(defun bloom-metadata--on-state-close (_args params)
+  "Take the State picker down after the device dismissed it, for PARAMS."
+  (setq bloom-metadata--picker nil)
+  (jetpacs-app-defer-refresh params)
+  'accepted)
+
+(defun bloom-metadata--on-state-pick (args params)
+  "Set ARGS' heading to the picked state and close the picker, for PARAMS."
+  (let ((picker bloom-metadata--picker)
+        (value (plist-get args :value)))
+    (if (not (and picker (stringp value)
+                  (equal (plist-get picker :notebook-id) (plist-get args :notebook-id))
+                  (equal (plist-get picker :heading-id) (plist-get args :heading-id))))
+        'stale
+      (setq bloom-metadata--picker nil)
+      (bloom-metadata--handling "state pick"
+        (bloom-metadata--set-state (plist-get args :notebook-id)
+                                   (plist-get args :heading-id) value)
+        (jetpacs-app-defer-refresh params)))))
 
 (defun bloom-metadata--on-refile (args params)
   "Close the sheet and run Bloom's refile for ARGS' heading, on PARAMS."
@@ -675,13 +825,30 @@ Org owns the change, its logging and repeaters, through the shared toggle."
     (jetpacs-defaction "bloom.metadata.org-id" #'bloom-metadata--on-org-id
                        :args '((:name notebook-id :type "ref" :required t)
                                (:name heading-id :type "ref" :required t))
-                       :doc "Give the open note an ID property"))
+                       :doc "Give the open note an ID property")
+    (jetpacs-defaction "bloom.state.open" #'bloom-metadata--on-state-open
+                       :args '((:name notebook-id :type "ref" :required t)
+                               (:name heading-id :type "ref" :required t)
+                               (:name screen :type "enum" :required t))
+                       :doc "Open the State picker for a heading")
+    (jetpacs-defaction "bloom.state.pick" #'bloom-metadata--on-state-pick
+                       :args '((:name notebook-id :type "ref" :required t)
+                               (:name heading-id :type "ref" :required t)
+                               (:name value :type "text" :required t))
+                       :doc "Set the picked heading's TODO state, or none")
+    (jetpacs-defaction "bloom.state.close" #'bloom-metadata--on-state-close
+                       :doc "Record that the State picker was dismissed")
+    (jetpacs-defaction "bloom.note.add" #'bloom-metadata--on-note-add
+                       :args '((:name notebook-id :type "ref" :required t)
+                               (:name heading-id :type "ref" :required t))
+                       :doc "Log a timestamped note in a heading's LOGBOOK"))
   t)
 
 (defun bloom-metadata-unregister ()
   "Unregister the sheet's actions and take the sheet down."
   (dolist (verb bloom-metadata--verbs) (jetpacs-undefaction verb))
   (bloom-metadata--close)
+  (setq bloom-metadata--picker nil)
   t)
 
 (provide 'bloom-metadata)

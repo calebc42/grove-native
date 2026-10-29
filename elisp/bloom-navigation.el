@@ -25,6 +25,7 @@
 (require 'bloom-core)
 (require 'bloom-design)
 (require 'bloom-document)
+(require 'bloom-metadata)
 (require 'bloom-library)
 (require 'bloom-org)
 (require 'bloom-reminders)
@@ -1050,8 +1051,29 @@ the swipes and long-press menu keep Bloom's structure operations."
       :on-tap open
       :on-long-tap (jetpacs-action "bloom.outline.menu"
                                    :args (list :heading-id id))
-      :swipe-start (bloom-structure-swipe-start notebook-id record))
+      ;; As the app's rows: a swipe to the right reveals the heading's own
+      ;; actions, a swipe to the left the structure ones.
+      :swipe-start (bloom-navigation--outline-swipe notebook-id id)
+      :swipe-end (bloom-structure-swipe-start notebook-id record))
      :key id)))
+
+(defun bloom-navigation--outline-swipe (notebook-id heading-id)
+  "Return NOTEBOOK-ID's State, Schedule and Note panel for HEADING-ID.
+The app adds Favorite, which needs note favorites Bloom has not got yet.
+Cells take the app's soft fills; the receiver picks the label's ink."
+  (let ((args (list :notebook-id notebook-id :heading-id heading-id)))
+    (jetpacs-swipe
+     (list
+      (jetpacs-swipe-action
+       "State" :icon "autorenew" :color (bloom-design-opaque-color "warning-soft")
+       :on-trigger (bloom-metadata-state-action notebook-id heading-id 'outline))
+      (jetpacs-swipe-action
+       "Schedule" :icon "calendar_month" :color (bloom-design-opaque-color "info-soft")
+       :on-trigger (jetpacs-action "bloom.document.planning"
+                                   :args (append args '(:focus "scheduled"))))
+      (jetpacs-swipe-action
+       "Note" :icon "sticky_note_2" :color (bloom-design-opaque-color "success-soft")
+       :on-trigger (jetpacs-action "bloom.note.add" :args args))))))
 
 (defun bloom-navigation--outline-rows (notebook-id records parent-id expanded)
   "Return NOTEBOOK-ID's parity rows for RECORDS under PARENT-ID.
@@ -1163,7 +1185,8 @@ otherwise the bar offers to fold them, as the app's chevrons do."
      (jetpacs-design-active-profile bloom-design-profile-id)
      (list
       (jetpacs-with-semantics
-       (jetpacs-scaffold
+       (apply
+        #'jetpacs-scaffold
         :top-bar (bloom-navigation--outline-top-bar
                   (or (plist-get record :file-label)
                       (plist-get snapshot :label) "Outline")
@@ -1196,7 +1219,8 @@ otherwise the bar offers to fold them, as the app's chevrons do."
               (list (jetpacs-box (bloom-navigation--styled-text "fab-plus" "+")
                                  :alignment "center"
                                  :on-tap (bloom-ui-capture-action))))
-        :on-refresh (jetpacs-action "bloom.outline.refresh"))
+        :on-refresh (jetpacs-action "bloom.outline.refresh")
+        (bloom-metadata-state-scaffold-args 'outline))
        :pane-title "Outline")))))
 
 (defun bloom-navigation--on-outline-toggle (args params)

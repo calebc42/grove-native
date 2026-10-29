@@ -32,6 +32,14 @@ the app draws its own glyphs, such as the back arrow and the menu icon.
   the new values. In edit mode the note is saved first. The Add note
   dialog matches the app's AlertDialog and logs into the LOGBOOK where Org
   puts notes.
+- **State picker:** a swipe to the right on an Outline row or a Search
+  result offers State, and the sheet it opens matches the app's pixel for
+  pixel. A pick is Org's own state change. Search runs its query again so
+  the row shows the new state.
+- **Swipe sides:** the Outline's swipe to the right offers State, Schedule
+  and Note, and the swipe to the left the structure actions. Search offers
+  Done and State to the right, and Schedule and Reveal to the left. Both
+  screens have their actions on the app's sides.
 - **Settings layout:** the root page's rounded groups and rows, section
   labels, the segmented controls and Material switches on its pages. The
   pages hold Bloom's own options, and Bloom appears beside Jetpacs, Emacs,
@@ -43,6 +51,8 @@ the app draws its own glyphs, such as the back arrow and the menu icon.
   button and scroll-jump buttons. Bloom has none of these.
 - **Edit mode, scrolling:** the app's 18 dp top gap scrolls away with the
   text. Bloom's stays fixed.
+- **Swipe panels:** the app's Favorite action needs per-note favorites,
+  which Bloom doesn't have yet.
 - **Metadata sheet details:** the app's Favorite link pins a note to the
   drawer, and Bloom has no note favorites yet. The app lists a note's
   plain active timestamps under the dates. Tag suggestions use the
@@ -95,7 +105,7 @@ look, not the app's.
 
 ### No Bloom equivalent yet
 
-- **Sheets:** the state picker, the link picker and linked references.
+- **Sheets:** the link picker and linked references.
 - **Dailies:** the daily note screen and its date picker.
 - **Read File:** a whole file in read mode.
 - **Edit region:** editing part of a note on its own screen.
@@ -116,6 +126,9 @@ These need Jetpacs or Companion work. Bloom can't fix them alone.
 - **Negative letter spacing:** design dimensions reject values below zero.
 - **Scroll-aware insets:** an editor or list can't let its top padding scroll
   away with its content.
+- **Swipe cells:** the Companion draws each label black or white for its
+  cell's fill, where the app inks each label in its own color. Its cells
+  also stop short of a tall row's full height and have square ends.
 - **Modal sheet surface:** the app's sheets have 24 dp corners on the
   surface color. The Companion's modal sheet keeps Material's corners and
   container, because no design slot reaches it.
