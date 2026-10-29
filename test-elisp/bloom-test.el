@@ -2701,3 +2701,69 @@ measured, so a style added anywhere is caught here, not on a device."
                                                (list (plist-get args :sheet)))
                  'app)))
       (should-not (bloom-refile-scaffold-args 'document)))))
+
+(ert-deftest bloom-capture-picker-editor-and-save-follow-org ()
+  "Org's templates fill the picker; the editor files its text where Org says."
+  (let* ((dir (file-name-as-directory (make-temp-file "bloom-capture" t)))
+         (inbox (expand-file-name "inbox.org" dir))
+         (journal (expand-file-name "journal.org" dir))
+         (org-directory dir)
+         (ebp-org-roots (list dir))
+         (ebp-org-file-save-function
+          (lambda (buffer) (with-current-buffer buffer (save-buffer))))
+         (org-capture-templates
+          `(("j" "Journal Entry" entry (file+olp+datetree ,journal) "* %U %?")
+            ("q" "Quick Note" entry (file ,inbox) "* %?")
+            ("t" "TODO" entry (file+headline ,inbox "Tasks") "* TODO %^{Title}\n%?")))
+         (bloom-capture--picker t)
+         (bloom-capture--draft nil))
+    (write-region "#+TITLE: Inbox\n\n* Tasks\n" nil inbox nil 'silent)
+    (unwind-protect
+        (cl-letf (((symbol-function 'jetpacs-flow-continue) #'ignore)
+                  ((symbol-function 'jetpacs-app-defer-refresh) #'ignore)
+                  ((symbol-function 'jetpacs-client) #'ignore)
+                  ((symbol-function 'jetpacs-shell-notify) #'ignore)
+                  ((symbol-function 'bloom-library-refresh) #'ignore))
+          (let ((json (jetpacs-node->canonical-json (plist-get (bloom-capture-scaffold-args) :sheet))))
+            (dolist (text '("Capture to…" "Manage" "Journal Entry" "journal.org · datetree"
+                            "Quick Note" "inbox.org · bottom of file" "inbox.org · last child"))
+              (should (string-search (encode-coding-string (format "%S" text) 'utf-8) json))))
+          (should (equal (plist-get (bloom-capture--template "t") :prompts) '("Title")))
+          ;; The TODO template asks for its title, then expands it literally.
+          (bloom-capture--start (bloom-capture--template "t") '(("Title" . "Pay %(rent)")) nil)
+          (should (equal (bloom-capture--text-now) "* TODO Pay %(rent)\n"))
+          (let ((screen (bloom-capture-editor-screen nil)))
+            (should (jetpacs-check-profile screen 'app))
+            (should (string-search "\"Save\"" (jetpacs-node->canonical-json screen))))
+          ;; What the editor holds is what lands, under the template's heading.
+          (with-current-buffer (plist-get bloom-capture--draft :buffer)
+            (goto-char (point-max))
+            (insert "Due Friday."))
+          (should (eq (bloom-capture--on-save nil nil) 'accepted))
+          (should-not bloom-capture--draft)
+          (with-temp-buffer
+            (insert-file-contents inbox)
+            (should (string-match-p "\\* Tasks\n\n?\\*\\* TODO Pay %(rent)\nDue Friday\\.\n?\\'"
+                                    (buffer-string))))
+          ;; A heading with no text is refused, as the app refuses it.
+          (bloom-capture--start (bloom-capture--template "q") nil nil)
+          (should (equal (bloom-capture--text-now) "* "))
+          (should (eq (bloom-capture--on-save nil nil) 'rejected))
+          (bloom-capture--finish-buffer))
+      (dolist (file (list inbox journal))
+        (when-let* ((buffer (find-buffer-visiting file)))
+          (with-current-buffer buffer (set-buffer-modified-p nil))
+          (kill-buffer buffer)))
+      (delete-directory dir t))))
+
+(ert-deftest bloom-capture-dialogs-name-only-styles-they-carry ()
+  "Every style a capture dialog names is declared in its own scope."
+  (dolist (spec (list (bloom-capture--discard-dialog)
+                      (bloom-capture--prompt-dialog '(:key "t" :prompts ("Title" "Due")))))
+    (let ((json (jetpacs-node->canonical-json spec))
+          (start 0))
+      (should (jetpacs-check-profile spec 'dialog))
+      (while (string-match "\"styles\":\\[\\([^]]*\\)\\]" json start)
+        (setq start (match-end 0))
+        (dolist (name (split-string (match-string 1 json) "[\",]" t))
+          (should (string-search (format "\"%s\":{" name) json)))))))

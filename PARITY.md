@@ -54,6 +54,15 @@ the app draws its own glyphs, such as the back arrow and the menu icon.
   with an ARCHIVE target, Archive are pinned above. It matches within two
   pixels. The refiled heading becomes the last child of the heading
   picked, and Undo reverses it.
+- **Capture:** the dock's Capture opens the app's "Capture to…" sheet over
+  Emacs's `org-capture-templates`, with each template's file and where
+  entries land. It matches with no offset in its rows. A template with
+  `%^{NAME}` fields asks for them in the app's prompt dialog. The capture
+  editor shows the template as Org expands it, under the app's target bar
+  (file, heading path or datetree, and placement pill), in Bloom's raw Org
+  field. Save files the text exactly as typed, through Org, at the
+  template's target. The empty-heading alert and the "Discard note?"
+  dialog match within two pixels.
 - **Settings layout:** the root page's rounded groups and rows, section
   labels, the segmented controls and Material switches on its pages. The
   pages hold Bloom's own options, and Bloom appears beside Jetpacs, Emacs,
@@ -72,6 +81,15 @@ the app draws its own glyphs, such as the back arrow and the menu icon.
   dashed.
 - **Active timestamps elsewhere:** the Outline and read mode show the
   note's active timestamp line as text, where the app shows a chip.
+- **Capture details:** the app's capture editor autosaves the draft into the
+  target file and has the ☰ metadata sheet and the Read/Edit switch;
+  Bloom's files only on Save and has neither. The template tiles' dashed
+  outline is solid and their + badge sits inside the tile, not over its
+  corner. The editor's suggestion strip and toolbar are missing, as in
+  edit mode. Datetree placement is Org's own, which can differ from the
+  app's in a file whose headings don't follow Org's datetree layout.
+- **Template editor:** Manage says templates live in Emacs. Bloom has no
+  phone editor for `org-capture-templates`; they are edited in Emacs.
 - **Swipe panels:** the app's Favorite action needs per-note favorites,
   which Bloom doesn't have yet. The structure panel's icons are Material
   icons where the app draws ↑+, ↓+, ↳ and ➜ glyphs.
@@ -118,9 +136,6 @@ the app draws its own glyphs, such as the back arrow and the menu icon.
 These work in Bloom Native today, but in Bloom's earlier Jetpacs-styled
 look, not the app's.
 
-- **Capture:** the app has a template picker, a capture editor and a template
-  editor. Bloom opens Jetpacs's Org capture dialog over Emacs's own capture
-  templates.
 - **Home screen widgets:** Bloom's widgets still use the older look.
 
 ### No Bloom equivalent yet

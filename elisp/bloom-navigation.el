@@ -27,6 +27,7 @@
 (require 'bloom-document)
 (require 'bloom-metadata)
 (require 'bloom-refile)
+(require 'bloom-capture)
 (require 'bloom-library)
 (require 'bloom-org)
 (require 'bloom-reminders)
@@ -587,7 +588,8 @@ the ink role and CORNER to half the box, a circle."
         (jetpacs-spacer :width 9)
         (bloom-navigation--styled-text "dock-label" "Capture")
         :align "center")
-       :alignment "center" :on-tap (bloom-ui-capture-action))))
+       ;; The app's own capture flow; widgets keep Org's capture sheet.
+       :alignment "center" :on-tap (bloom-capture-open-action))))
     :shadow-elevation 8 :color "primary")
    :corner 36)
    :alignment "center"))
@@ -695,13 +697,15 @@ the ink role and CORNER to half the box, a circle."
      (jetpacs-design-active-profile bloom-design-profile-id)
      (list
       (jetpacs-with-semantics
-       (jetpacs-scaffold
+       (apply
+        #'jetpacs-scaffold
         :top-bar (bloom-navigation--parity-top-bar snapshot)
         :body (bloom-navigation--parity-body)
         :drawer (bloom-navigation--parity-drawer "notebooks")
         :fab (bloom-navigation--parity-dock)
         :fab-position "center"
-        :on-refresh (jetpacs-action "bloom.library.refresh"))
+        :on-refresh (jetpacs-action "bloom.library.refresh")
+        (bloom-capture-scaffold-args))
        :pane-title "Notebooks")))))
 
 (defun bloom-navigation--parity-p ()

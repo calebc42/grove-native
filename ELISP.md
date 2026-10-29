@@ -60,6 +60,13 @@ information architecture and visual workflows.
   Like every Bloom builder, the sheet reads cached snapshots only: a
   refresh runs Bloom's after-refresh hook, which schedules a push, and a
   builder that refreshes would push forever.
+- Capture (`bloom-capture.el`) under the design runtime: the picker over
+  `org-capture-templates`, a prompt dialog for `%^{NAME}` fields, and an
+  editor seeded by `ebp-org-capture-expand`. Save calls
+  `ebp-org-capture-file`, which hands Org a skeleton of the text (heading
+  stars kept, content as inert sentinels) so Org sets levels and placement
+  and never reads typed text as template source. Widgets keep Jetpacs's
+  Org capture sheet.
 - Native Org search: text/Boolean/brace-regexp queries use `org-search-view`,
   while structured tag, TODO, and property matches use `org-tags-view`.
   Invalid expressions keep the last valid result set visible.

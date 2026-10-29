@@ -617,6 +617,21 @@ The order is the app's `MONOGRAM_PALETTE_KEYS', which its name hash indexes.")
     ("metadata-field" "plex-sans" 14 400 "on-background" 0 1.3 trimmed)
     ("metadata-note" "plex-sans" 16 400 "on-background" 0 1.125 trimmed)
     ("metadata-picker-title" "plex-sans" 13.5 400 "muted")
+    ("capture-title" "plex-sans" 18 600 nil)
+    ("capture-manage" "plex-sans" 13 600 nil)
+    ("capture-name" "plex-sans" 15.5 600 nil)
+    ("capture-where" "plex-mono" 12.5 400 nil)
+    ("capture-chevron" "plex-mono" 16 400 nil)
+    ("capture-dialog-title" "plex-sans" 24 600 nil 0 1.3333)
+    ("capture-dialog-body" "plex-sans" 14 400 nil 0 1.43)
+    ("capture-prompt" "plex-sans" 13 400 nil)
+    ("capture-close" "plex-sans" 22 400 nil)
+    ("capture-editor-title" "plex-sans" 17 600 nil 0 1.3)
+    ("capture-file" "plex-mono" 11.5 600 nil)
+    ("capture-path" "plex-mono" 11.5 400 nil)
+    ("capture-pill" "plex-sans" 11 600 nil)
+    ("capture-save" "plex-sans" 13.5 600 nil)
+    ("capture-discard" "plex-sans" 14 500 "error" 0 1.43 trimmed)
     ("refile-glyph" "plex-mono" 15 400 nil)
     ("refile-pinned" "plex-sans" 14 600 nil)
     ("refile-sub" "plex-sans" 11.5 400 nil)
@@ -671,7 +686,7 @@ style (the screen title's `titleLarge') keep Plex's natural 1.3 em.")
   "Text roles the app strikes through: a finished heading's title.")
 
 (defconst bloom-design--screen-text-role-prefixes
-  '("agenda-" "search-" "metadata-" "plan-" "refile-")
+  '("agenda-" "search-" "metadata-" "plan-" "refile-" "capture-")
   "Text roles that live in their screen's scope instead of the profile.
 The receiver caps the styles in effect at 256, the profile's and a screen
 scope's together; text roles only one screen uses would otherwise count
@@ -1146,8 +1161,10 @@ fill of its ink."
                       ("padding_horizontal" dp 11) ("padding_vertical" dp 7.17)))))
            '("success-soft" "warning-soft" "error-soft" "surface-raised"))))
 
-(defun bloom-design-dialog-profile ()
+(defun bloom-design-dialog-profile (&optional width)
   "Return the active Bloom profile with the app's AlertDialog surface.
+WIDTH is the dialog's width in dp, 320 by default; a dialog of short
+text is Material's 280 dp minimum.
 The Companion draws a dialog's window from the root scope's
 `chrome.dialog' slot.  The app's dialogs are Material's AlertDialog on
 the surface color: 28 dp corners, a 6 dp shadow, and on a phone 320 dp
@@ -1159,13 +1176,45 @@ wide, which the platform's dialog width gives it."
           (plist-put profile :styles
                      (cons (cons "bloom.dialog"
                                  (bloom-design--box-style
-                                  '(("width" dp 320) ("corner_radius" dp 28)
+                                  `(("width" dp ,(or width 320)) ("corner_radius" dp 28)
                                     ("padding" dp 0) ("elevation" dp 6)
                                     ("background_color" color "surface"))))
                            (assoc-delete-all "bloom.dialog" styles))))
     (plist-put profile :component-styles
                (cons '("chrome.dialog" . ("bloom.dialog"))
                      (assoc-delete-all "chrome.dialog" bindings)))))
+
+;;;; Capture
+
+(defun bloom-design-capture-styles ()
+  "Return the capture picker's and editor's text roles and boxes.
+A bordered box pads one dp less than the app, which the receiver insets."
+  (append
+   (bloom-design--text-role-styles "capture-")
+   (seq-filter (lambda (style) (member (car style) '("bloom.metadata.text-button"
+                                                     "bloom.metadata.note-field"
+                                                     "bloom.t.metadata-note"
+                                                     "bloom.t.metadata-dialog-title"
+                                                     "bloom.t.metadata-cancel"
+                                                     "bloom.t.metadata-confirm")))
+               (bloom-design-metadata-styles))
+   (mapcar
+    (pcase-lambda (`(,name . ,properties))
+      (cons (concat "bloom.capture." name) (bloom-design--box-style properties)))
+    '(("tile" ("width" dp 44) ("height" dp 44) ("corner_radius" dp 13))
+      ("badge" ("width" dp 16) ("height" dp 16) ("corner_radius" dp 8)
+       ("background_color" color "surface"))
+      ("target" ("fill_width" bool t) ("background_color" color "surface")
+       ("border_width" dp 1) ("border_color" color "line")
+       ("padding_horizontal" dp 17) ("padding_vertical" dp 10))
+      ("day" ("corner_radius" dp 5) ("background_color" color "accent-soft")
+       ("padding_horizontal" dp 5) ("padding_vertical" dp 1))
+      ("pill" ("corner_radius" dp 20) ("background_color" color "accent-soft")
+       ("padding_horizontal" dp 9) ("padding_vertical" dp 3))
+      ("pill-new" ("corner_radius" dp 20) ("background_color" color "success-soft")
+       ("padding_horizontal" dp 9) ("padding_vertical" dp 3))
+      ("save" ("height" dp 36) ("corner_radius" dp 10) ("background_color" color "primary")
+       ("padding_horizontal" dp 16))))))
 
 ;;;; Refile
 
