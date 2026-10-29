@@ -48,6 +48,12 @@ information architecture and visual workflows.
 - The State picker sheet, from a swipe on an Outline row or a Search
   result. A Bloom refresh after an Org edit runs the open search again, so
   Search keeps its query and shows the change.
+- The app's Dates screen (`bloom-planning.el`) under the design runtime,
+  over the same planning draft as the Material canvas. Stamps stay in
+  their Org spelling through `ebp-org-ts-parse` and `ebp-org-ts-compose`.
+  The shorthand parser is a port of the app's grammar. Apply writes
+  SCHEDULED and DEADLINE with `ebp-org-set-planning-stamp` and the
+  dedicated active line after the planning line.
 - Native Org search: text/Boolean/brace-regexp queries use `org-search-view`,
   while structured tag, TODO, and property matches use `org-tags-view`.
   Invalid expressions keep the last valid result set visible.

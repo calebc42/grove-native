@@ -2556,3 +2556,103 @@ measured, so a style added anywhere is caught here, not on a device."
     (should (string-search "\"label\":\"State\"" start))
     (should (string-search "\"label\":\"Note\"" start))
     (should (string-search "bloom.state.open" start))))
+
+(ert-deftest bloom-planning-shorthand-follows-the-apps-grammar ()
+  "Targets, repeaters, dates and times parse as the app's parser reads them."
+  (let ((today "2026-10-29"))           ; a Thursday
+    (should (null (bloom-planning-parse-shorthand "  " today)))
+    (should (eq (bloom-planning-parse-shorthand "banana" today) 'unrecognised))
+    (should (equal (bloom-planning-parse-shorthand "fri" today)
+                   '(:target nil :date "2026-10-30" :time nil :end nil :repeater nil)))
+    (should (equal (plist-get (bloom-planning-parse-shorthand "thu" today) :date) "2026-11-05"))
+    (should (equal (plist-get (bloom-planning-parse-shorthand "+2w" today) :date) "2026-11-12"))
+    (should (equal (plist-get (bloom-planning-parse-shorthand "aug 3" today) :date) "2027-08-03"))
+    (should (equal (plist-get (bloom-planning-parse-shorthand "nov 3" today) :date) "2026-11-03"))
+    (should (equal (plist-get (bloom-planning-parse-shorthand "weekend" today) :date) "2026-10-31"))
+    (let ((p (bloom-planning-parse-shorthand "d: aug 5 ++1m" today)))
+      (should (equal (plist-get p :target) "deadline"))
+      (should (equal (plist-get p :date) "2027-08-05"))
+      (should (equal (plist-get p :repeater) "++1m")))
+    (let ((p (bloom-planning-parse-shorthand "a: sat 10-11am" today)))
+      (should (equal (plist-get p :target) "active"))
+      (should (equal (plist-get p :date) "2026-10-31"))
+      (should (equal (list (plist-get p :time) (plist-get p :end)) '("10:00" "11:00"))))
+    (should (equal (plist-get (bloom-planning-parse-shorthand "9pm" today) :time) "21:00"))
+    (should (equal (plist-get (bloom-planning-parse-shorthand "every 2 weeks" today) :repeater)
+                   "+2w"))))
+
+(ert-deftest bloom-planning-screen-taps-and-stays-within-the-style-cap ()
+  "Taps follow the app's rules per tab; the screen is valid and bounded."
+  (let ((bloom-document--planning
+         (list :notebook-id "n" :heading-id "h" :revision "r" :today "2026-10-29"
+               :month "2026-10" :marks '(("2026-10-21" . 1)) :title "Call the dentist"
+               :scheduled "<2026-10-27 Tue 14:00>" :deadline "" :acts nil :tab "scheduled")))
+    (cl-letf (((symbol-function 'bloom-document--planning-refresh-marks) #'ignore))
+      ;; A tap on another day moves SCHEDULED and keeps its time.
+      (bloom-planning--tap-day "2026-10-30")
+      (should (equal (bloom-planning--get :scheduled) "<2026-10-30 Fri 14:00>"))
+      ;; Tapping it again clears it, with the app's note.
+      (bloom-planning--tap-day "2026-10-30")
+      (should (equal (bloom-planning--get :scheduled) ""))
+      (should (string-prefix-p "Cleared" (bloom-planning--get :note)))
+      ;; ACTIVE collects separate days and a second tap removes one.
+      (bloom-planning--put :tab "active")
+      (bloom-planning--tap-day "2026-11-02")
+      (bloom-planning--tap-day "2026-10-31")
+      (should (equal (bloom-planning--get :acts) '("<2026-10-31 Sat>" "<2026-11-02 Mon>")))
+      (bloom-planning--tap-day "2026-11-02")
+      (should (equal (bloom-planning--get :acts) '("<2026-10-31 Sat>")))
+      ;; Shorthand sets the deadline with a time range and a repeater.
+      (should (bloom-planning--apply-shorthand "d: fri 10-11am ++1w"))
+      (should (equal (bloom-planning--get :deadline) "<2026-10-30 Fri 10:00-11:00 ++1w>"))
+      (should (equal (bloom-planning--tab) "deadline"))
+      (let* ((screen (bloom-planning-screen (jetpacs-action "bloom.notebooks.open")))
+             (json (jetpacs-node->canonical-json screen)))
+        (dolist (text '("Call the dentist" "Clear" "Oct 2026" "SCHEDULED" "DEADLINE"
+                        "ACTIVE" "1 timestamp" "Repeat" "Apply dates"
+                        "DEADLINE:  <2026-10-30 Fri 10:00-11:00 ++1w>"))
+          (should (string-search (format "%S" text) json)))
+        (should (equal json (jetpacs-node->canonical-json
+                             (bloom-planning-screen (jetpacs-action "bloom.notebooks.open")))))
+        (should (jetpacs-check-profile screen 'app)))
+      ;; Profile styles plus the screen's stay within the receiver's 256.
+      (let* ((profile (bloom-design-light-profile))
+             (shared (mapcar #'car (plist-get profile :styles))))
+        (should (<= (+ (length (plist-get profile :styles))
+                       (length (plist-get profile :typography))
+                       (seq-count (lambda (style) (not (member (car style) shared)))
+                                  (bloom-design-planning-styles)))
+                    256))))))
+
+(ert-deftest bloom-planning-apply-writes-planning-and-the-active-line ()
+  "Apply writes both planning stamps and the dedicated active line."
+  (let* ((file (make-temp-file "bloom-plan" nil ".org"
+                               "* TODO Call\nSCHEDULED: <2026-10-27 Tue>\n<2026-10-20 Tue>\nBody.\n* Next\n"))
+         (ebp-org-roots (list (file-name-directory file)))
+         (buffer (find-file-noselect file t))
+         (ref (with-current-buffer buffer (org-mode) (goto-char (point-min)) (ebp-org-ref-at-point))))
+    (unwind-protect
+        (cl-letf (((symbol-function 'bloom-library-resolve-heading) (lambda (&rest _) ref))
+                  ((symbol-function 'bloom-document--after-mutation) #'ignore)
+                  ((symbol-function 'jetpacs-flow-continue) #'ignore))
+          (should (equal (bloom-planning--active-stamps-at ref) '("<2026-10-20 Tue>")))
+          (let ((bloom-document--planning
+                 (list :notebook-id "n" :heading-id "h" :revision (ebp-org-subtree-revision ref)
+                       :scheduled "<2026-10-28 Wed 09:00-10:00 .+1d>" :deadline "<2026-11-02 Mon>"
+                       :acts '("<2026-10-31 Sat>" "<2026-11-05 Thu>"))))
+            (should (eq (bloom-planning--on-apply nil nil) 'accepted))
+            (with-current-buffer buffer
+              (should (string-match-p
+                       "\\`\\* TODO Call\nDEADLINE: <2026-11-02 Mon> SCHEDULED: <2026-10-28 Wed 09:00-10:00 \\.\\+1d>\n<2026-10-31 Sat> <2026-11-05 Thu>\nBody\\.\n\\* Next\n\\'"
+                       (buffer-string)))))
+          ;; With no active stamps the line goes; the body stays.
+          (let ((bloom-document--planning
+                 (list :notebook-id "n" :heading-id "h" :revision (ebp-org-subtree-revision ref)
+                       :scheduled "" :deadline "" :acts nil)))
+            (should (eq (bloom-planning--on-apply nil nil) 'accepted))
+            (with-current-buffer buffer
+              (should (equal (buffer-string) "* TODO Call\nBody.\n* Next\n")))))
+      (when (buffer-live-p buffer)
+        (with-current-buffer buffer (set-buffer-modified-p nil))
+        (kill-buffer buffer))
+      (delete-file file))))

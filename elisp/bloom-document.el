@@ -61,6 +61,8 @@
 (defvar bloom-navigation--notebook-id nil
   "Notebook selected by Bloom navigation, declared here for link handoff.")
 
+(declare-function bloom-planning-prepare "bloom-planning" (explicit-focus))
+(declare-function bloom-planning-screen "bloom-planning" (back))
 (declare-function bloom-ui-open-outline "bloom-ui"
                   (notebook-id &optional params))
 
@@ -660,6 +662,7 @@ SCHEDULED or DEADLINE wins according to FOCUS, followed by the other field."
                                 scheduled deadline focus today)
                         :marks nil)))
             (bloom-document--planning-refresh-marks)
+            (bloom-planning-prepare (plist-get args :focus))
             (jetpacs-flow-continue
              (lambda ()
                (jetpacs-chrome-push-screen
@@ -1288,9 +1291,14 @@ snapshot."
      :back back)))
 
 (defun bloom-document-presented-planning-screen (back)
-  "Build the profile-selected planning canvas with BACK."
-  (bloom-design-present-if-advertised
-   (bloom-document-planning-screen back) 'planning))
+  "Build the profile-selected planning canvas with BACK.
+Under the design runtime it is the app's own Dates screen."
+  (if (and (jetpacs-extension-advertised-p "jetpacs.design" :app)
+           (bloom-design-parity-available-p)
+           bloom-document--planning)
+      (bloom-planning-screen back)
+    (bloom-design-present-if-advertised
+     (bloom-document-planning-screen back) 'planning)))
 
 (defconst bloom-document--verbs
   '("bloom.document.open" "bloom.document.mode" "bloom.document.save"

@@ -40,6 +40,13 @@ the app draws its own glyphs, such as the back arrow and the menu icon.
   and Note, and the swipe to the left the structure actions. Search offers
   Done and State to the right, and Schedule and Reveal to the left. Both
   screens have their actions on the app's sides.
+- **Dates screen:** the shorthand box and its quick tokens, the
+  calendar with its planned-day dots and today ring, the SCHEDULED,
+  DEADLINE and ACTIVE tabs, the stamp chips, presets, the time and repeat
+  editors, and the Org preview footer match within three pixels, top and
+  bottom. The shorthand reads the app's grammar, such as `d: fri
+  10-11am ++1w`. Apply writes both planning stamps and the note's line of
+  active timestamps in one revision-checked change.
 - **Settings layout:** the root page's rounded groups and rows, section
   labels, the segmented controls and Material switches on its pages. The
   pages hold Bloom's own options, and Bloom appears beside Jetpacs, Emacs,
@@ -51,6 +58,13 @@ the app draws its own glyphs, such as the back arrow and the menu icon.
   button and scroll-jump buttons. Bloom has none of these.
 - **Edit mode, scrolling:** the app's 18 dp top gap scrolls away with the
   text. Bloom's stays fixed.
+- **Dates details:** the app echoes the shorthand as you type; Bloom
+  reads it when Set or Done is pressed. The ACTIVE tab has no long-press
+  drag for a date range. The end-time field can't be cleared once set.
+  The repeat sentence's words have a solid underline where the app's is
+  dashed.
+- **Active timestamps elsewhere:** the Outline and read mode show the
+  note's active timestamp line as text, where the app shows a chip.
 - **Swipe panels:** the app's Favorite action needs per-note favorites,
   which Bloom doesn't have yet.
 - **Metadata sheet details:** the app's Favorite link pins a note to the
@@ -94,8 +108,6 @@ the app draws its own glyphs, such as the back arrow and the menu icon.
 These work in Bloom Native today, but in Bloom's earlier Jetpacs-styled
 look, not the app's.
 
-- **Planning dates:** the shared screen that edits SCHEDULED and DEADLINE
-  together. Bloom has its own planning calendar.
 - **Capture:** the app has a template picker, a capture editor and a template
   editor. Bloom opens Jetpacs's Org capture dialog over Emacs's own capture
   templates.
