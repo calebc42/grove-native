@@ -39,7 +39,7 @@
 (require 'bloom-edit)
 (require 'bloom-document)
 
-(declare-function bloom-structure--prompt-refile "bloom-structure" (context params))
+(declare-function bloom-structure--prompt-refile "bloom-structure" (context params &optional screen))
 (declare-function jetpacs-org-mode-all-tags "jetpacs-org-reminders")
 (declare-function jetpacs-app-defer-refresh "jetpacs-apps" (&optional params))
 (declare-function jetpacs-shell-notify "jetpacs-shell" (text &optional surface-or-owner &rest keys))
@@ -773,7 +773,7 @@ Signal `ebp-org-unresolved' when the heading is gone."
                             :ref ref)))
         (jetpacs-app-defer-refresh params)
         (jetpacs-flow-continue
-         (lambda () (bloom-structure--prompt-refile context params)))))))
+         (lambda () (bloom-structure--prompt-refile context params 'document)))))))
 
 (defun bloom-metadata--on-org-id (args params)
   "Give ARGS' heading an ID property and refresh PARAMS' surface."

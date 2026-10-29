@@ -35,6 +35,7 @@
 
 (declare-function bloom-metadata-open-action "bloom-metadata" (info))
 (declare-function bloom-metadata-scaffold-args "bloom-metadata" (info))
+(declare-function bloom-refile-scaffold-args "bloom-refile" (screen))
 
 (declare-function bloom-document-write-subtree "bloom-document"
                   (notebook-id heading-id revision value))
@@ -470,7 +471,8 @@ BUFFER is the edit session, whose state colors the save mark."
                (jetpacs-design-component-style
                 "editor.text" '("bloom.edit-text"))))
         :fab (bloom-read--fab (bloom-metadata-open-action info) "Open metadata")
-        (bloom-metadata-scaffold-args info))
+        (or (bloom-metadata-scaffold-args info)
+            (bloom-refile-scaffold-args 'document)))
        :pane-title (or (plist-get info :headline) "Note"))))))
 
 (defun bloom-edit-on-save (_args params)

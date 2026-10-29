@@ -26,6 +26,7 @@
 
 (declare-function bloom-metadata-open-action "bloom-metadata" (info))
 (declare-function bloom-metadata-scaffold-args "bloom-metadata" (info))
+(declare-function bloom-refile-scaffold-args "bloom-refile" (screen))
 
 (defvar bloom-read--folded (make-hash-table :test #'equal)
   "Note key to the heading indexes folded in its read view.")
@@ -518,7 +519,8 @@ tap switches back to Read."
                               (jetpacs-spacer :height 48))))
          :pad '(:start 24 :end 24))
         :fab (bloom-read--fab (bloom-metadata-open-action info) "Open metadata")
-        (bloom-metadata-scaffold-args info))
+        (or (bloom-metadata-scaffold-args info)
+            (bloom-refile-scaffold-args 'document)))
        :pane-title (or (plist-get info :headline) "Note"))))))
 
 ;;;; Actions

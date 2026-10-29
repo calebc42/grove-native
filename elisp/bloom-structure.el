@@ -34,6 +34,9 @@
 (defvar bloom-structure--last-refile-destination nil
   "Last private refile destination as opaque notebook and heading ids.")
 
+(declare-function bloom-refile-open "bloom-refile" (context params &optional screen))
+(declare-function bloom-design-parity-available-p "bloom-design" (&optional profile))
+
 (defvar bloom-structure--undo-notebooks nil
   "Opaque notebook ids changed by Bloom's one live undo receipt.")
 
@@ -451,47 +454,61 @@ When OFFER-UNDO is non-nil, expose the platform's one live receipt."
         (when heading-id
           (list :notebook-id selection :heading-id heading-id)))))))
 
-(defun bloom-structure--prompt-refile (context params)
-  "Prompt for a destination, then refile private CONTEXT for PARAMS."
+(defun bloom-structure-refile-to (context destination params)
+  "Refile private CONTEXT to DESTINATION for event PARAMS.
+DESTINATION is `archive' for Org's archive, or (:notebook-id ID
+:heading-id ID) where the heading id \"top\" means the notebook's top
+level.  The heading is checked against its shown revision first; Org
+moves it, and the platform offers its one-step undo."
   (let ((surface (or (plist-get params :surface) bloom-app-surface)))
-    (if (not (jetpacs-dialog-can-bridge-p))
-        (jetpacs-shell-notify "Refile dialog is unavailable" surface)
-      (let ((destination (bloom-structure--choose-refile-destination)))
-        (when destination
-          (condition-case err
-              (let* ((fresh (bloom-structure--recheck-context context))
-                     (source-notebook (plist-get fresh :notebook-id))
-                     (ref (plist-get fresh :ref)))
-                (if (eq destination 'archive)
-                    (progn
-                      (jetpacs-org-structure-archive bloom-owner ref 'bloom)
-                      (bloom-structure--finish-mutation
-                       "Heading archived" (list source-notebook) params nil))
-                  (let* ((target-notebook
-                          (plist-get destination :notebook-id))
-                         (heading-id (plist-get destination :heading-id))
-                         (file
-                          (or (bloom-library-resolve-notebook target-notebook)
-                              (signal 'ebp-org-unresolved nil)))
-                         (parent
-                          (unless (equal heading-id "top")
-                            (or (bloom-library-resolve-heading
-                                 target-notebook heading-id)
-                                (signal 'ebp-org-unresolved nil)))))
-                    (jetpacs-org-structure-transfer
-                     bloom-owner ref (list :file file :parent parent)
-                     'bloom 'move)
-                    (setq bloom-structure--last-refile-destination
-                          (copy-tree destination))
-                    (bloom-structure--finish-mutation
-                     "Heading refiled"
-                     (list source-notebook target-notebook) params t))))
-            ((ebp-org-refused ebp-org-unresolved)
-             (jetpacs-shell-notify
-              "Heading or destination changed before refile" surface))
-            (error
-             (message "bloom: refile failed (%s)" (car err))
-             (jetpacs-shell-notify "Heading was not refiled" surface))))))))
+    (condition-case err
+        (let* ((fresh (bloom-structure--recheck-context context))
+               (source-notebook (plist-get fresh :notebook-id))
+               (ref (plist-get fresh :ref)))
+          (if (eq destination 'archive)
+              (progn
+                (jetpacs-org-structure-archive bloom-owner ref 'bloom)
+                (bloom-structure--finish-mutation
+                 "Heading archived" (list source-notebook) params nil))
+            (let* ((target-notebook (plist-get destination :notebook-id))
+                   (heading-id (plist-get destination :heading-id))
+                   (file (or (bloom-library-resolve-notebook target-notebook)
+                             (signal 'ebp-org-unresolved nil)))
+                   (parent (unless (equal heading-id "top")
+                             (or (bloom-library-resolve-heading
+                                  target-notebook heading-id)
+                                 (signal 'ebp-org-unresolved nil)))))
+              (jetpacs-org-structure-transfer
+               bloom-owner ref (list :file file :parent parent) 'bloom 'move)
+              (setq bloom-structure--last-refile-destination
+                    (copy-tree destination))
+              (bloom-structure--finish-mutation
+               "Heading refiled"
+               (list source-notebook target-notebook) params t))))
+      ((ebp-org-refused ebp-org-unresolved)
+       (jetpacs-shell-notify
+        "Heading or destination changed before refile" surface)
+       nil)
+      (error
+       (message "bloom: refile failed (%s)" (car err))
+       (jetpacs-shell-notify "Heading was not refiled" surface)
+       nil))))
+
+(defun bloom-structure--prompt-refile (context params &optional screen)
+  "Prompt for a destination, then refile private CONTEXT for PARAMS.
+Under the design runtime the app's refile sheet asks instead, over
+SCREEN: `document' for the open note, else the Outline."
+  (let ((surface (or (plist-get params :surface) bloom-app-surface)))
+    (cond
+     ((and (fboundp 'bloom-refile-open)
+           (jetpacs-extension-advertised-p "jetpacs.design" :app)
+           (bloom-design-parity-available-p))
+      (bloom-refile-open context params screen))
+     ((not (jetpacs-dialog-can-bridge-p))
+      (jetpacs-shell-notify "Refile dialog is unavailable" surface))
+     (t
+      (when-let* ((destination (bloom-structure--choose-refile-destination)))
+        (bloom-structure-refile-to context destination params))))))
 
 (defun bloom-structure--on-mutate (args params)
   "Apply ARGS' revision-bound outline operation for event PARAMS."

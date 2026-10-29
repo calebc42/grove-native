@@ -26,6 +26,7 @@
 (require 'bloom-design)
 (require 'bloom-document)
 (require 'bloom-metadata)
+(require 'bloom-refile)
 (require 'bloom-library)
 (require 'bloom-org)
 (require 'bloom-reminders)
@@ -1054,8 +1055,23 @@ the swipes and long-press menu keep Bloom's structure operations."
       ;; As the app's rows: a swipe to the right reveals the heading's own
       ;; actions, a swipe to the left the structure ones.
       :swipe-start (bloom-navigation--outline-swipe notebook-id id)
-      :swipe-end (bloom-structure-swipe-start notebook-id record))
+      :swipe-end (bloom-navigation--outline-structure-swipe notebook-id record))
      :key id)))
+
+(defun bloom-navigation--outline-structure-swipe (notebook-id record)
+  "Return NOTEBOOK-ID's RECORD structure panel as the app labels and fills it.
+Above, Below, Sub and Refile, on the app's soft amber, blue, green and
+accent fills; the Material outline keeps `bloom-structure-swipe-start'."
+  (jetpacs-swipe
+   (cl-loop
+    for (label icon soft operation)
+    in '(("Above" "vertical_align_top" "warning-soft" "insert-before")
+         ("Below" "vertical_align_bottom" "info-soft" "insert-after")
+         ("Sub" "subdirectory_arrow_right" "success-soft" "insert-child")
+         ("Refile" "arrow_forward" "accent-soft" "refile"))
+    collect (jetpacs-swipe-action
+             label :icon icon :color (bloom-design-opaque-color soft)
+             :on-trigger (bloom-structure-action notebook-id record operation)))))
 
 (defun bloom-navigation--outline-swipe (notebook-id heading-id)
   "Return NOTEBOOK-ID's State, Schedule and Note panel for HEADING-ID.
@@ -1220,7 +1236,8 @@ otherwise the bar offers to fold them, as the app's chevrons do."
                                  :alignment "center"
                                  :on-tap (bloom-ui-capture-action))))
         :on-refresh (jetpacs-action "bloom.outline.refresh")
-        (bloom-metadata-state-scaffold-args 'outline))
+        (or (bloom-metadata-state-scaffold-args 'outline)
+            (bloom-refile-scaffold-args 'outline)))
        :pane-title "Outline")))))
 
 (defun bloom-navigation--on-outline-toggle (args params)

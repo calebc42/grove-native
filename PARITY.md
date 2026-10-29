@@ -47,6 +47,13 @@ the app draws its own glyphs, such as the back arrow and the menu icon.
   bottom. The shorthand reads the app's grammar, such as `d: fri
   10-11am ++1w`. Apply writes both planning stamps and the note's line of
   active timestamps in one revision-checked change.
+- **Refile sheet:** the Outline's Refile swipe and the metadata sheet's
+  Refile open the app's sheet. It lists notebooks by vault path with
+  their heading counts, then drills one heading level at a time, never
+  offering the heading's own subtree. Last used location and, for a note
+  with an ARCHIVE target, Archive are pinned above. It matches within two
+  pixels. The refiled heading becomes the last child of the heading
+  picked, and Undo reverses it.
 - **Settings layout:** the root page's rounded groups and rows, section
   labels, the segmented controls and Material switches on its pages. The
   pages hold Bloom's own options, and Bloom appears beside Jetpacs, Emacs,
@@ -66,7 +73,10 @@ the app draws its own glyphs, such as the back arrow and the menu icon.
 - **Active timestamps elsewhere:** the Outline and read mode show the
   note's active timestamp line as text, where the app shows a chip.
 - **Swipe panels:** the app's Favorite action needs per-note favorites,
-  which Bloom doesn't have yet.
+  which Bloom doesn't have yet. The structure panel's icons are Material
+  icons where the app draws ↑+, ↓+, ↳ and ➜ glyphs.
+- **Refile glyphs:** the Last used row's ↺ falls back to the system font,
+  where the app draws it in Plex Mono.
 - **Metadata sheet details:** the app's Favorite link pins a note to the
   drawer, and Bloom has no note favorites yet. The app lists a note's
   plain active timestamps under the dates. Tag suggestions use the
@@ -111,8 +121,6 @@ look, not the app's.
 - **Capture:** the app has a template picker, a capture editor and a template
   editor. Bloom opens Jetpacs's Org capture dialog over Emacs's own capture
   templates.
-- **Refile:** the app uses a refile sheet. Bloom offers refile from the
-  Outline's long-press menu.
 - **Home screen widgets:** Bloom's widgets still use the older look.
 
 ### No Bloom equivalent yet

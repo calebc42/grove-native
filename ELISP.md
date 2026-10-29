@@ -54,6 +54,12 @@ information architecture and visual workflows.
   The shorthand parser is a port of the app's grammar. Apply writes
   SCHEDULED and DEADLINE with `ebp-org-set-planning-stamp` and the
   dedicated active line after the planning line.
+- The refile sheet (`bloom-refile.el`) under the design runtime, over the
+  Outline or the open note. The move is `bloom-structure-refile-to`,
+  revision-checked, through Jetpacs' structure transfer with its undo.
+  Like every Bloom builder, the sheet reads cached snapshots only: a
+  refresh runs Bloom's after-refresh hook, which schedules a push, and a
+  builder that refreshes would push forever.
 - Native Org search: text/Boolean/brace-regexp queries use `org-search-view`,
   while structured tag, TODO, and property matches use `org-tags-view`.
   Invalid expressions keep the last valid result set visible.

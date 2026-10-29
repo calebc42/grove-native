@@ -617,6 +617,16 @@ The order is the app's `MONOGRAM_PALETTE_KEYS', which its name hash indexes.")
     ("metadata-field" "plex-sans" 14 400 "on-background" 0 1.3 trimmed)
     ("metadata-note" "plex-sans" 16 400 "on-background" 0 1.125 trimmed)
     ("metadata-picker-title" "plex-sans" 13.5 400 "muted")
+    ("refile-glyph" "plex-mono" 15 400 nil)
+    ("refile-pinned" "plex-sans" 14 600 nil)
+    ("refile-sub" "plex-sans" 11.5 400 nil)
+    ("refile-arrow" "plex-sans" 14 400 nil)
+    ("refile-label" "plex-mono" 14.5 500 nil)
+    ("refile-back" "plex-sans" 16 400 nil)
+    ("refile-title" "plex-sans" 16 600 nil)
+    ("refile-crumb" "plex-sans" 12 400 nil)
+    ("refile-empty" "plex-sans" 13 400 nil)
+    ("refile-button" "plex-sans" 14 600 nil)
     ("plan-title" "plex-sans" 15.5 600 nil)
     ("plan-clear" "plex-sans" 12.5 600 nil)
     ("plan-input" "plex-mono" 14 400 nil 0 1.3 trimmed)
@@ -661,7 +671,7 @@ style (the screen title's `titleLarge') keep Plex's natural 1.3 em.")
   "Text roles the app strikes through: a finished heading's title.")
 
 (defconst bloom-design--screen-text-role-prefixes
-  '("agenda-" "search-" "metadata-" "plan-")
+  '("agenda-" "search-" "metadata-" "plan-" "refile-")
   "Text roles that live in their screen's scope instead of the profile.
 The receiver caps the styles in effect at 256, the profile's and a screen
 scope's together; text roles only one screen uses would otherwise count
@@ -1156,6 +1166,36 @@ wide, which the platform's dialog width gives it."
     (plist-put profile :component-styles
                (cons '("chrome.dialog" . ("bloom.dialog"))
                      (assoc-delete-all "chrome.dialog" bindings)))))
+
+;;;; Refile
+
+(defun bloom-design-refile-styles ()
+  "Return the refile sheet's text roles and boxes, as the app measures them.
+A bordered box pads one dp less than the app, which the receiver insets."
+  (append
+   (bloom-design--text-role-styles "refile-")
+   (mapcar
+    (pcase-lambda (`(,name . ,properties))
+      (cons (concat "bloom.refile." name) (bloom-design--box-style properties)))
+    '(("archive" ("corner_radius" dp 12) ("fill_width" bool t)
+       ("background_color" color "accent-soft")
+       ("padding_horizontal" dp 14) ("padding_vertical" dp 12))
+      ("last" ("corner_radius" dp 12) ("fill_width" bool t)
+       ("border_width" dp 1) ("border_color" color "line")
+       ("padding_horizontal" dp 13) ("padding_vertical" dp 11))
+      ("row" ("corner_radius" dp 12) ("fill_width" bool t)
+       ("border_width" dp 1) ("border_color" color "line")
+       ("padding_horizontal" dp 13) ("padding_vertical" dp 11))
+      ("back" ("width" dp 36) ("height" dp 36) ("corner_radius" dp 18)
+       ("background_color" color "surface-raised"))
+      ("divider" ("height" dp 1) ("fill_width" bool t) ("background_color" color "line"))
+      ("cancel" ("corner_radius" dp 12) ("background_color" color "surface-raised")
+       ("border_width" dp 1) ("border_color" color "line")
+       ("padding_horizontal" dp 17) ("padding_vertical" dp 11))
+      ("confirm" ("corner_radius" dp 12) ("fill_width" bool t)
+       ("background_color" color "surface-raised") ("padding_vertical" dp 12))
+      ("confirm-on" ("corner_radius" dp 12) ("fill_width" bool t)
+       ("background_color" color "primary") ("padding_vertical" dp 12))))))
 
 ;;;; Dates
 
